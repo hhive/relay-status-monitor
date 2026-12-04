@@ -36,8 +36,8 @@
     "clsx": "^2.1.1",
     "jose": "^6.2.3",
     "lucide-react": "^1.24.0",
-    "markdown-it": "15.0.1",
-    "next": "15.5.24",
+    "markdown-it": "15.0.3",
+    "next": "15.5.29",
     "next-themes": "^0.4.6",
     "prisma": "^6.19.3",
     "react": "^18",
@@ -53,7 +53,7 @@
     "@types/react": "^18",
     "@types/react-dom": "^18",
     "eslint": "^8",
-    "eslint-config-next": "15.5.24",
+    "eslint-config-next": "15.5.29",
     "postcss": "^8",
     "tailwindcss": "^3.4.1",
     "tsx": "^4.23.0",
@@ -64,9 +64,12 @@
     "overrides": {
       "argparse": "3.0.1",
       "deepmerge-ts": "8.0.1",
+      "effect": "3.22.1",
       "nanoid": "3.3.18",
       "postcss": "8.5.26",
-      "sharp": "0.35.4"
+      "postcss-selector-parser": "6.1.5",
+      "sharp": "0.35.5",
+      "source-map-js": "1.2.2"
     },
     "onlyBuiltDependencies": [
       "@prisma/engines",
