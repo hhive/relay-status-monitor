@@ -345,7 +345,10 @@ function evaluateRule(
   return { available: true, triggered: compare(value, rule.operator, rule.threshold), value };
 }
 
-export function createAccountAlertEvaluator(dependencies: AccountAlertDependencies) {
+export function createAccountAlertEvaluator(
+  dependencies: AccountAlertDependencies,
+  upstreamSnapshotAlertAccounts?: ReadonlySet<string>,
+) {
   return async (now = new Date()): Promise<void> => {
     const end = minuteBucket(now);
     const start = new Date(end.getTime() - ALERT_WINDOW_MINUTES * 60_000);
@@ -387,6 +390,8 @@ export function createAccountAlertEvaluator(dependencies: AccountAlertDependenci
       for (const rule of rules) {
         if (!rule.enabled) continue;
         if (rule.accountId != null && rule.accountId !== account.id) continue;
+        if (upstreamSnapshotAlertAccounts && !upstreamSnapshotAlertAccounts.has(account.sourceAccountId)
+          && (rule.metric === 'balance_low' || rule.metric === 'upstream_rate_deviation')) continue;
         const result = evaluateRule(rule, account, now, latestMetricBucketStart);
         const open = await dependencies.findOpenEvent(account.id, rule.id);
         if (!result.available) {
@@ -455,7 +460,7 @@ export function createAccountAlertEvaluator(dependencies: AccountAlertDependenci
   };
 }
 
-export async function evaluateAccountAlerts(now = new Date()): Promise<void> {
+export async function evaluateAccountAlerts(now = new Date(), upstreamSnapshotAlertAccounts?: ReadonlySet<string>): Promise<void> {
   return createAccountAlertEvaluator({
     loadRules: async () => (await prisma.accountAlertRule.findMany({ where: { enabled: true } })) as AccountAlertRuleRecord[],
     loadAccounts: async ({ start, end }) => (await prisma.sub2ApiAccount.findMany({
@@ -517,5 +522,5 @@ export async function evaluateAccountAlerts(now = new Date()): Promise<void> {
     resolveEvent: async (id, at) => { await prisma.accountAlertEvent.update({ where: { id }, data: { resolved: true, resolvedAt: at } }); },
     notify: async (event, account, recovery, deliveredChannelIds, onDelivered) =>
       sendAccountNotification(event, account, recovery, deliveredChannelIds, onDelivered),
-  })(now);
+  }, upstreamSnapshotAlertAccounts)(now);
 }

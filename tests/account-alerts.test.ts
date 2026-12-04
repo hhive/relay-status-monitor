@@ -46,6 +46,7 @@ function harness(input: {
   confirmationCount?: number;
   priorityAdjustmentResult?: 'applied' | 'capped' | 'disabled' | 'pending_retry' | 'unchanged';
   retryDiscardedAccountIds?: number[];
+  upstreamSnapshotAlertAccounts?: ReadonlySet<string>;
 }) {
   const created: Array<Record<string, unknown>> = [];
   const resolved: Array<{ id: number; at: Date }> = [];
@@ -143,7 +144,7 @@ function harness(input: {
     },
   });
   return {
-    evaluate: createAccountAlertEvaluator(dependencies), created, resolved, notified, openEvents,
+    evaluate: createAccountAlertEvaluator(dependencies, input.upstreamSnapshotAlertAccounts), created, resolved, notified, openEvents,
     normalCountUpdates, priorityAdjusted, priorityRestored, discardedSignals, signalCandidates,
   };
 }
@@ -256,6 +257,29 @@ test('upstream rate deviation alerts only when the latest API and estimated rate
     const run = harness({ rules: [deviationRule], minutes: [minute(unavailable as never)] });
     await run.evaluate(new Date('2026-07-25T12:00:00Z'));
     assert.equal(run.created.length, 0);
+  }
+});
+
+test('rotation accounts keep traffic alerts and skip both snapshot rules', async () => {
+  const rules = [
+    rule(),
+    rule({ id: 2, metric: 'balance_low', operator: 'lte', threshold: 5 }),
+    rule({ id: 3, metric: 'upstream_rate_deviation', operator: 'gt', threshold: 0.1 }),
+  ];
+  const minutes = [
+    minute({ bucketStart: new Date('2026-07-25T11:58:00Z'), balanceUsd: '6' }),
+    minute({ successCount: 2, upstreamErrorCount: 8, balanceUsd: '4',
+      upstreamRateMultiplier: '1.2', upstreamRateSource: 'api', upstreamEstimatedRateMultiplier: '1.5' }),
+  ];
+  for (const sourceAccountId of ['423', '424']) {
+    const run = harness({ rules, minutes, account: { sourceAccountId },
+      upstreamSnapshotAlertAccounts: new Set(['423']) });
+    await run.evaluate(new Date('2026-07-25T12:00:00Z'));
+    const expected = sourceAccountId === '423'
+      ? ['availability_low', 'balance_low', 'upstream_rate_deviation']
+      : ['availability_low'];
+    assert.deepEqual(run.created.map((event) => event.metric), expected);
+    assert.equal(run.priorityAdjusted.length, expected.length);
   }
 });
 

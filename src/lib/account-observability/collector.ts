@@ -2,6 +2,7 @@ import { prisma } from '../db';
 import { aggregateMinute, type ErrorEvent, type UsageEvent } from './aggregate';
 import { evaluateAccountAlerts } from './alerts';
 import { runUpstreamBalanceCollection } from './balance-collector';
+import { readBalanceRotation } from './balance-rotation';
 import { microUsdToDecimal, minuteBucket } from './metrics';
 import { refreshAccountMetricSnapshots } from './snapshot';
 import {
@@ -205,6 +206,14 @@ function productionMetricRunner(
 
 export async function runAccountObservabilityCycle(now = new Date()): Promise<{ skipped: boolean; readCount: number; ignoredCount: number; writeCount: number }> {
   if (!process.env.SUB2API_DATABASE_URL) return { skipped: true, readCount: 0, ignoredCount: 0, writeCount: 0 };
+  const cycleStartedAt = Date.now();
+  let rotation: ReturnType<typeof readBalanceRotation>;
+  try {
+    rotation = readBalanceRotation();
+  } catch (error) {
+    console.error(JSON.stringify({ event: 'upstream_balance_rotation', status: 'invalid_configuration' }));
+    throw error;
+  }
   const client = createSub2ApiReadonlyClient();
   try {
     await querySchemaCapabilities(client);
@@ -213,13 +222,13 @@ export async function runAccountObservabilityCycle(now = new Date()): Promise<{ 
       : { readCount: 0, ignoredCount: 0 };
     const metricRunner = productionMetricRunner(client);
     const metrics = await metricRunner(completeMetricWindow(now));
-    await runUpstreamBalanceCollection(now, client);
+    await runUpstreamBalanceCollection(now, client, rotation, cycleStartedAt);
     await refreshAccountMetricSnapshots(now);
-    await evaluateAccountAlerts(now);
+    await evaluateAccountAlerts(now, rotation?.fixedAccountIds);
     await recoverOperationalAlert('collection_failed', 'system');
     return { skipped: false, readCount: sync.readCount + metrics.readCount, ignoredCount: sync.ignoredCount + metrics.ignoredCount, writeCount: metrics.writeCount };
   } catch (error) {
-    await evaluateAccountAlerts(now).catch(() => undefined);
+    await evaluateAccountAlerts(now, rotation?.fixedAccountIds).catch(() => undefined);
     await recordOperationalFailure('collection_failed', 'system', 'Sub2API 指标采集', safeErrorMessage(error, '采集任务执行失败'));
     throw error;
   }

@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 test('production cycle checks source schema before account or metric writes', () => {
   const source = readFileSync(new URL('../src/lib/account-observability/collector.ts', import.meta.url), 'utf8');
   assert.match(source, /await querySchemaCapabilities\(client\)/);
-  assert.match(source, /catch \(error\)[\s\S]*evaluateAccountAlerts\(now\)[\s\S]*throw error/);
+  assert.match(source, /catch \(error\)[\s\S]*evaluateAccountAlerts\(now, rotation\?\.fixedAccountIds\)[\s\S]*throw error/);
 });
 
 test('server rebuild command requires explicit UTC bounds and reuses production window runner', () => {
@@ -137,7 +137,7 @@ test('bounded rebuild refreshes snapshots once after the final metric batch', as
 
 test('production collection refreshes after metric writes and before alerts', () => {
   const source = readFileSync(new URL('../src/lib/account-observability/collector.ts', import.meta.url), 'utf8');
-  assert.match(source, /await metricRunner\(completeMetricWindow\(now\)\);[\s\S]*await refreshAccountMetricSnapshots\(now\);[\s\S]*await evaluateAccountAlerts\(now\);/);
+  assert.match(source, /await metricRunner\(completeMetricWindow\(now\)\);[\s\S]*await refreshAccountMetricSnapshots\(now\);[\s\S]*await evaluateAccountAlerts\(now, rotation\?\.fixedAccountIds\);/);
 });
 
 test('collection cycle records one system failure and resolves it after a complete success', () => {
