@@ -1,10 +1,13 @@
 import { NextResponse } from 'next/server';
 import type { runAccountObservabilityCycle } from './collector';
 
-export function createCollectionHandler(runCycle: typeof runAccountObservabilityCycle) {
+export function createCollectionHandler(
+  runCycle: typeof runAccountObservabilityCycle,
+  readCronSecret: () => string | undefined,
+) {
   return async (request: Request) => {
     const start = Date.now();
-    const cronSecret = process.env.CRON_SECRET?.trim();
+    const cronSecret = readCronSecret()?.trim();
     if (!cronSecret) return NextResponse.json({ error: 'CRON_SECRET 未配置' }, { status: 500 });
     if (request.headers.get('authorization') !== `Bearer ${cronSecret}`) {
       return NextResponse.json({ error: '未授权' }, { status: 401 });

@@ -53,15 +53,9 @@ test('a partial timeout preserves successful fields and does not write unselecte
   assert.equal((await pending).succeeded, 1);
 });
 
-test('the cron handler preserves successful snapshot data when a probe reaches its deadline', async (t) => {
+test('the cron handler preserves successful snapshot data when a probe reaches its deadline', async () => {
   const { createCollectionHandler } = await import('../src/lib/account-observability/collect-route');
   const { isPublicBalanceAddress } = await import('../src/lib/account-observability/balance-https');
-  const priorSecret = process.env.CRON_SECRET;
-  process.env.CRON_SECRET = 'rotation-fixture';
-  t.after(() => {
-    if (priorSecret === undefined) delete process.env.CRON_SECRET;
-    else process.env.CRON_SECRET = priorSecret;
-  });
   for (const address of ['127.0.0.1', '192.168.1.2', '100.64.0.1', '169.254.1.1', '203.0.113.2']) {
     assert.equal(isPublicBalanceAddress(address, 4), false);
   }
@@ -92,7 +86,7 @@ test('the cron handler preserves successful snapshot data when a probe reaches i
     } finally {
       clearTimeout(timeout);
     }
-  });
+  }, () => 'rotation-fixture');
   const url = 'http://127.0.0.1/api/cron/collect';
   assert.equal((await handler(new Request(url))).status, 401);
   const response = await handler(new Request(url, { headers: { authorization: 'Bearer rotation-fixture' } }));
